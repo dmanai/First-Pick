@@ -24,11 +24,11 @@ export function OrderSlip({ config, slipData, onChange, onAddToTracker }: OrderS
   const total = selectedItem ? selectedItem.price * qty : 0;
 
   useEffect(() => {
-    // Keep selected item valid when items change via ConfigSwap
-    if (config.items.length > 0 && !config.items.some((i) => i.id === slipData.item_id)) {
-      onChange({ ...slipData, item_id: config.items[0].id });
+    // Keep selected item valid within the active plan limit
+    if (availableItems.length > 0 && !availableItems.some((i) => i.id === slipData.item_id)) {
+      onChange({ ...slipData, item_id: availableItems[0].id });
     }
-  }, [config.items, slipData, onChange]);
+  }, [availableItems, slipData, onChange]);
 
   const generateSlipPng = () => {
     const canvas = canvasRef.current;

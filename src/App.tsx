@@ -41,13 +41,12 @@ function loadStoredConfig(): ShopConfig {
     if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.items)) {
       return CONFIG;
     }
-    const mergedPlan = parsed.plan && parsed.plan in PLAN_LIMITS ? parsed.plan : CONFIG.plan;
-    const mergedLimit = PLAN_LIMITS[mergedPlan];
     return {
       ...CONFIG,
       ...parsed,
-      plan: mergedPlan,
-      product_limit: mergedLimit,
+      // Always lock plan & limit to shopConfig.ts so localStorage edits cannot unlock higher plans
+      plan: CONFIG.plan,
+      product_limit: PLAN_LIMITS[CONFIG.plan],
       items: parsed.items,
     };
   } catch {
@@ -223,6 +222,8 @@ export function App() {
     { id: 'tracker', label: 'Tracker', icon: ClipboardList },
   ];
 
+  const customerVisibleItems = config.items.slice(0, PLAN_LIMITS[CONFIG.plan]);
+
   return (
     <div className="min-h-screen bg-[#FAF7F2] text-[#1F2937] pb-10">
       <div className="mx-auto w-full max-w-[440px] md:max-w-[920px] lg:max-w-[1040px] px-3.5 pt-3.5 space-y-4">
@@ -313,7 +314,7 @@ export function App() {
           <main className="space-y-4">
             <Tracker
               entries={trackerEntries}
-              items={config.items}
+              items={customerVisibleItems}
               onAdd={handleAddTrackerEntry}
               onUpdateStatus={handleUpdateTrackerStatus}
               onDelete={handleDeleteTrackerEntry}

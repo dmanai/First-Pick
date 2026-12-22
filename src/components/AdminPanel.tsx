@@ -25,8 +25,6 @@ interface AdminPanelProps {
   onGoToStorefront: () => void;
 }
 
-const ADMIN_SESSION_KEY = 'wa_first_admin_auth_v1';
-
 const DEMO_PHOTO_OPTIONS = [
   { label: 'Chilli Pickle', value: DEMO_ART.chilliPickle },
   { label: 'Forest Honey', value: DEMO_ART.nagaHoney },
@@ -44,13 +42,8 @@ export function AdminPanel({
   onReset,
   onGoToStorefront,
 }: AdminPanelProps) {
-  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
-    try {
-      return sessionStorage.getItem(ADMIN_SESSION_KEY) === 'true';
-    } catch {
-      return false;
-    }
-  });
+  // Auth is kept strictly in memory so localStorage/sessionStorage/URL edits cannot bypass login
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [passwordInput, setPasswordInput] = useState('');
   const [authError, setAuthError] = useState('');
 
@@ -70,11 +63,6 @@ export function AdminPanel({
       setIsAuthenticated(true);
       setAuthError('');
       setPasswordInput('');
-      try {
-        sessionStorage.setItem(ADMIN_SESSION_KEY, 'true');
-      } catch {
-        // Ignore storage errors
-      }
     } else {
       setAuthError('Wrong password');
     }
@@ -85,11 +73,6 @@ export function AdminPanel({
     setPasswordInput('');
     setAuthError('');
     setExportPreview('');
-    try {
-      sessionStorage.removeItem(ADMIN_SESSION_KEY);
-    } catch {
-      // Ignore storage errors
-    }
   };
 
   const updateField = <K extends keyof ShopConfig>(key: K, value: ShopConfig[K]) => {

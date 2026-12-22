@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { Check, Copy, MessageSquareText } from 'lucide-react';
-import { OrderSlipData, ShopConfig } from '../types';
+import { OrderSlipData, PLAN_LIMITS, ShopConfig } from '../types';
 
 interface MessageBlocksProps {
   config: ShopConfig;
@@ -17,8 +17,10 @@ interface BlockDef {
 export function MessageBlocks({ config, slipData }: MessageBlocksProps) {
   const [copiedId, setCopiedId] = useState<string | null>(null);
 
+  const effectiveLimit = config.product_limit || PLAN_LIMITS[config.plan] || PLAN_LIMITS.Free;
+  const availableItems = config.items.slice(0, effectiveLimit);
   const selectedItem =
-    config.items.find((i) => i.id === slipData.item_id) || config.items[0] || null;
+    availableItems.find((i) => i.id === slipData.item_id) || availableItems[0] || null;
   const buyer = slipData.buyer_name.trim() || 'there';
   const itemLabel = selectedItem ? `${selectedItem.name} (${selectedItem.size})` : 'your item';
   const deliveryDate = slipData.delivery_date || 'shortly';

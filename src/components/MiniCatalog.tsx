@@ -1,5 +1,5 @@
 import { CheckCircle2, MessageCircle, PackageX } from 'lucide-react';
-import { MAX_ITEMS, ShopConfig, ShopItem } from '../types';
+import { PLAN_LIMITS, ShopConfig, ShopItem } from '../types';
 import { buildWhatsAppUrl, formatINR } from '../utils/whatsapp';
 
 interface MiniCatalogProps {
@@ -8,7 +8,8 @@ interface MiniCatalogProps {
 }
 
 export function MiniCatalog({ config, onSelectForSlip }: MiniCatalogProps) {
-  const visibleItems = config.items.slice(0, MAX_ITEMS);
+  const effectiveLimit = config.product_limit || PLAN_LIMITS[config.plan] || PLAN_LIMITS.Free;
+  const visibleItems = config.items.slice(0, effectiveLimit);
   const inStockCount = visibleItems.filter((item) => item.in_stock).length;
 
   return (
@@ -19,7 +20,8 @@ export function MiniCatalog({ config, onSelectForSlip }: MiniCatalogProps) {
             Mini Catalog
           </h2>
           <p className="text-xs font-medium text-[#57534E]">
-            {inStockCount} in stock · {visibleItems.length}/{MAX_ITEMS} items max
+            {inStockCount} in stock · {visibleItems.length}{' '}
+            {visibleItems.length === 1 ? 'item' : 'items'}
           </p>
         </div>
         <span className="rounded-full bg-[#EFE9DF] px-2.5 py-1 text-xs font-semibold text-[#57534E]">
@@ -35,7 +37,7 @@ export function MiniCatalog({ config, onSelectForSlip }: MiniCatalogProps) {
           </p>
         </div>
       ) : (
-        <div className="grid grid-cols-2 gap-3">
+        <div className="grid grid-cols-2 md:grid-cols-4 gap-3 items-stretch">
           {visibleItems.map((item) => {
             const orderMessage = [
               `Hello ${config.shop_name}!`,
@@ -52,7 +54,7 @@ export function MiniCatalog({ config, onSelectForSlip }: MiniCatalogProps) {
             return (
               <article
                 key={item.id}
-                className={`flex flex-col rounded-2xl bg-white p-2.5 border border-[#E6DFD3] shadow-sm transition ${
+                className={`flex h-full flex-col rounded-2xl bg-white p-2.5 border border-[#E6DFD3] shadow-sm transition ${
                   isOutOfStock ? 'opacity-60 grayscale-[20%]' : ''
                 }`}
               >

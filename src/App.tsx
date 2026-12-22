@@ -8,9 +8,9 @@ import {
 } from 'lucide-react';
 import { CONFIG } from './config/shopConfig';
 import {
-  MAX_ITEMS,
   OrderSlipData,
   OrderStatus,
+  PLAN_LIMITS,
   ShopConfig,
   ShopItem,
   TrackerEntry,
@@ -41,10 +41,14 @@ function loadStoredConfig(): ShopConfig {
     if (!parsed || typeof parsed !== 'object' || !Array.isArray(parsed.items)) {
       return CONFIG;
     }
+    const mergedPlan = parsed.plan && parsed.plan in PLAN_LIMITS ? parsed.plan : CONFIG.plan;
+    const mergedLimit = PLAN_LIMITS[mergedPlan];
     return {
       ...CONFIG,
       ...parsed,
-      items: parsed.items.slice(0, MAX_ITEMS),
+      plan: mergedPlan,
+      product_limit: mergedLimit,
+      items: parsed.items.slice(0, mergedLimit),
     };
   } catch {
     return CONFIG;
@@ -221,7 +225,7 @@ export function App() {
 
   return (
     <div className="min-h-screen bg-[#FAF7F2] text-[#1F2937] pb-10">
-      <div className="mx-auto w-full max-w-[440px] px-3.5 pt-3.5 space-y-4">
+      <div className="mx-auto w-full max-w-[440px] md:max-w-[920px] lg:max-w-[1040px] px-3.5 pt-3.5 space-y-4">
         {/* Top Mode Navigation — hidden when printing */}
         <nav
           aria-label="Shop sections"

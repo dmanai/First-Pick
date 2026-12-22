@@ -7,6 +7,14 @@ export interface ShopItem {
   in_stock: boolean;
 }
 
+export type PlanTier = 'Free' | 'Premium' | 'Gold';
+
+export const PLAN_LIMITS: Record<PlanTier, number> = {
+  Free: 4,
+  Premium: 8,
+  Gold: 16,
+};
+
 export interface ShopConfig {
   shop_name: string;
   town: string;
@@ -19,6 +27,8 @@ export interface ShopConfig {
   top_offer: string;
   upi_id: string;
   slip_text: string;
+  plan: PlanTier;
+  product_limit: number;
   items: ShopItem[];
 }
 
@@ -44,7 +54,7 @@ export interface OrderSlipData {
   delivery_date: string;
 }
 
-export const MAX_ITEMS = 12;
+export const MAX_ITEMS = 16;
 
 export const ORDER_STATUSES: OrderStatus[] = [
   'NEW',

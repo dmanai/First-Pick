@@ -6,6 +6,7 @@ import {
   EyeOff,
   Lock,
   LogOut,
+  MessageCircle,
   Plus,
   RotateCcw,
   Save,
@@ -13,9 +14,9 @@ import {
   ExternalLink,
 } from 'lucide-react';
 import { adminPassword } from '../config/shopConfig';
-import { MAX_ITEMS, ShopConfig, ShopItem } from '../types';
+import { PLAN_LIMITS, PlanTier, ShopConfig, ShopItem } from '../types';
 import { DEMO_ART } from '../utils/placeholderArt';
-import { sanitizePhoneDigits } from '../utils/whatsapp';
+import { buildWhatsAppUrl, sanitizePhoneDigits } from '../utils/whatsapp';
 
 interface AdminPanelProps {
   config: ShopConfig;
@@ -102,8 +103,11 @@ export function AdminPanel({
     }));
   };
 
+  const effectivePlan: PlanTier = draft.plan in PLAN_LIMITS ? draft.plan : 'Free';
+  const productLimit = draft.product_limit || PLAN_LIMITS[effectivePlan];
+
   const addProduct = () => {
-    if (draft.items.length >= MAX_ITEMS) return;
+    if (draft.items.length >= productLimit) return;
     const nextIdx = draft.items.length + 1;
     const samplePhoto = DEMO_PHOTO_OPTIONS[draft.items.length % DEMO_PHOTO_OPTIONS.length].value;
     const newItem: ShopItem = {
@@ -124,16 +128,22 @@ export function AdminPanel({
     }));
   };
 
-  const buildSanitizedConfig = (): ShopConfig => ({
-    ...draft,
-    shop_name: draft.shop_name.trim() || 'My Nagaland Shop',
-    town: draft.town.trim() || 'Kohima, Nagaland',
-    whatsapp_number: sanitizePhoneDigits(draft.whatsapp_number),
-    upi_id: draft.upi_id.trim(),
-    slip_text: draft.slip_text.trim(),
-    top_offer: draft.top_offer.trim(),
-    items: draft.items.slice(0, MAX_ITEMS),
-  });
+  const buildSanitizedConfig = (): ShopConfig => {
+    const plan: PlanTier = draft.plan in PLAN_LIMITS ? draft.plan : 'Free';
+    const limit = PLAN_LIMITS[plan];
+    return {
+      ...draft,
+      shop_name: draft.shop_name.trim() || 'My Nagaland Shop',
+      town: draft.town.trim() || 'Kohima, Nagaland',
+      whatsapp_number: sanitizePhoneDigits(draft.whatsapp_number),
+      upi_id: draft.upi_id.trim(),
+      slip_text: draft.slip_text.trim(),
+      top_offer: draft.top_offer.trim(),
+      plan,
+      product_limit: limit,
+      items: draft.items.slice(0, limit),
+    };
+  };
 
   const handleSave = () => {
     const cleaned = buildSanitizedConfig();
@@ -238,7 +248,18 @@ export function AdminPanel({
     );
   }
 
-  const canAddMore = draft.items.length < MAX_ITEMS;
+  const canAddMore = draft.items.length < productLimit;
+  const nextTierLabel = effectivePlan === 'Free' ? 'Premium' : effectivePlan === 'Premium' ? 'Gold' : null;
+  const nextTierLimit = nextTierLabel ? PLAN_LIMITS[nextTierLabel] : null;
+  const usageLabel = nextTierLabel
+    ? `${draft.items.length} / ${productLimit} used - Upgrade to ${nextTierLabel} for ${nextTierLimit}`
+    : `${draft.items.length} / ${productLimit} used`;
+  const upgradeUrl = nextTierLabel
+    ? buildWhatsAppUrl(
+        draft.whatsapp_number,
+        `Hello! I want to upgrade ${draft.shop_name} from ${effectivePlan} (${productLimit} products) to ${nextTierLabel} (${nextTierLimit} products).`
+      )
+    : '';
 
   return (
     <main className="mx-auto w-full max-w-[440px] px-3.5 py-4 space-y-4">
@@ -368,9 +389,9 @@ export function AdminPanel({
         <div className="flex items-center justify-between gap-2 mb-3">
           <div>
             <h2 className="text-base font-extrabold text-[#1F2937]">
-              Products ({draft.items.length}/{MAX_ITEMS})
+              Products ({draft.items.length}/{productLimit})
             </h2>
-            <p className="text-xs text-[#57534E]">Add, edit, or delete catalog items.</p>
+            <p className="text-xs font-medium text-[#57534E]">{effectivePlan} Plan</p>
           </div>
           <button
             type="button"
@@ -381,6 +402,22 @@ export function AdminPanel({
             <Plus className="h-4 w-4" />
             <span>Add</span>
           </button>
+        </div>
+
+        {/* Plan usage banner & Upgrade CTA */}
+        <div className="mb-3 rounded-2xl bg-[#EFE9DF] p-3 border border-[#DDD5C7] space-y-2">
+          <p className="text-sm font-bold text-[#1C1917]">{usageLabel}</p>
+          {nextTierLabel && (
+            <a
+              href={upgradeUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex w-full min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[#15803D] px-4 text-sm font-bold text-white shadow-sm transition hover:bg-[#166534]"
+            >
+              <MessageCircle className="h-4 w-4 shrink-0" />
+              <span>Upgrade to {nextTierLabel} on WhatsApp</span>
+            </a>
+          )}
         </div>
 
         <div className="space-y-3">

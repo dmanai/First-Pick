@@ -8,7 +8,7 @@ export const adminPassword = 'dominion123';
  * SINGLE CONFIG OBJECT — Swapping this object only clones a new shop in under 10 minutes.
  *
  * Rules:
- * - Max 12 items
+ * - Plan limits: Free = 4, Premium = 8, Gold = 16
  * - whatsapp_number is used ONLY inside https://wa.me/ links (never rendered as plain text or PNGs)
  * - No PIN, OTP, or bank details anywhere in this file
  */
@@ -23,6 +23,8 @@ export const CONFIG: ShopConfig = {
   top_offer: 'Fresh Harvest Week — Free town delivery on 2+ jars!',
   upi_id: '',
   slip_text: 'Please share this slip inside the WhatsApp chat to confirm.',
+  plan: 'Premium',
+  product_limit: 8,
   items: [
     {
       id: 'raja-mircha-pickle',

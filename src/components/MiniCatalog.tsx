@@ -31,7 +31,7 @@ export function MiniCatalog({ config, onSelectForSlip }: MiniCatalogProps) {
         <div className="rounded-3xl bg-white p-6 text-center border border-[#E6DFD3]">
           <p className="text-sm font-semibold text-[#1F2937]">No items added yet.</p>
           <p className="mt-1 text-xs text-[#57534E]">
-            Open Config Swap below to add up to {MAX_ITEMS} products.
+            Please check back soon or chat on WhatsApp to enquire.
           </p>
         </div>
       ) : (

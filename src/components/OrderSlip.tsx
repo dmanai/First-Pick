@@ -153,7 +153,11 @@ export function OrderSlip({ config, slipData, onChange, onAddToTracker }: OrderS
     ctx.textAlign = 'center';
     ctx.fillStyle = '#57534E';
     ctx.font = '600 18px "Plus Jakarta Sans", system-ui, sans-serif';
-    ctx.fillText('Please share this slip inside the WhatsApp chat to confirm.', width / 2, height - 110);
+    ctx.fillText(
+      config.slip_text || 'Please share this slip inside the WhatsApp chat to confirm.',
+      width / 2,
+      height - 110
+    );
 
     if (config.footer_link) {
       ctx.fillStyle = '#15803D';

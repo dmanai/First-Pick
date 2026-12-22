@@ -1,6 +1,9 @@
 import { ShopConfig } from '../types';
 import { DEMO_ART } from '../utils/placeholderArt';
 
+/** Admin login password for the hidden /admin route. */
+export const adminPassword = 'dominion123';
+
 /**
  * SINGLE CONFIG OBJECT — Swapping this object only clones a new shop in under 10 minutes.
  *
@@ -18,6 +21,8 @@ export const CONFIG: ShopConfig = {
   payment_note: 'Advance or COD available. Details shared safely on WhatsApp only.',
   footer_link: 'kohima-harvest.shop',
   top_offer: 'Fresh Harvest Week — Free town delivery on 2+ jars!',
+  upi_id: '',
+  slip_text: 'Please share this slip inside the WhatsApp chat to confirm.',
   items: [
     {
       id: 'raja-mircha-pickle',

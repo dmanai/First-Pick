@@ -17,6 +17,8 @@ export interface ShopConfig {
   payment_note: string;
   footer_link: string;
   top_offer: string;
+  upi_id: string;
+  slip_text: string;
   items: ShopItem[];
 }
 

@@ -1,0 +1,546 @@
+import { useEffect, useState } from 'react';
+import {
+  Check,
+  Copy,
+  Eye,
+  EyeOff,
+  Lock,
+  LogOut,
+  Plus,
+  RotateCcw,
+  Save,
+  Trash2,
+  ExternalLink,
+} from 'lucide-react';
+import { adminPassword } from '../config/shopConfig';
+import { MAX_ITEMS, ShopConfig, ShopItem } from '../types';
+import { DEMO_ART } from '../utils/placeholderArt';
+import { sanitizePhoneDigits } from '../utils/whatsapp';
+
+interface AdminPanelProps {
+  config: ShopConfig;
+  onSave: (next: ShopConfig) => void;
+  onReset: () => void;
+  onGoToStorefront: () => void;
+}
+
+const ADMIN_SESSION_KEY = 'wa_first_admin_auth_v1';
+
+const DEMO_PHOTO_OPTIONS = [
+  { label: 'Chilli Pickle', value: DEMO_ART.chilliPickle },
+  { label: 'Forest Honey', value: DEMO_ART.nagaHoney },
+  { label: 'Bamboo Shoot', value: DEMO_ART.bambooShoot },
+  { label: 'Axone', value: DEMO_ART.axone },
+  { label: 'Black Rice', value: DEMO_ART.blackRice },
+  { label: 'Ginger Candy', value: DEMO_ART.gingerCandy },
+  { label: 'Cardamom', value: DEMO_ART.cardamom },
+  { label: 'Sesame Mix', value: DEMO_ART.sesameChutney },
+];
+
+export function AdminPanel({
+  config,
+  onSave,
+  onReset,
+  onGoToStorefront,
+}: AdminPanelProps) {
+  const [isAuthenticated, setIsAuthenticated] = useState<boolean>(() => {
+    try {
+      return sessionStorage.getItem(ADMIN_SESSION_KEY) === 'true';
+    } catch {
+      return false;
+    }
+  });
+  const [passwordInput, setPasswordInput] = useState('');
+  const [authError, setAuthError] = useState('');
+
+  const [draft, setDraft] = useState<ShopConfig>(config);
+  const [showNumber, setShowNumber] = useState(false);
+  const [savedNotice, setSavedNotice] = useState(false);
+  const [exportedNotice, setExportedNotice] = useState(false);
+  const [exportPreview, setExportPreview] = useState('');
+
+  useEffect(() => {
+    setDraft(config);
+  }, [config]);
+
+  const handleLogin = (e: React.FormEvent) => {
+    e.preventDefault();
+    if (passwordInput === adminPassword) {
+      setIsAuthenticated(true);
+      setAuthError('');
+      setPasswordInput('');
+      try {
+        sessionStorage.setItem(ADMIN_SESSION_KEY, 'true');
+      } catch {
+        // Ignore storage errors
+      }
+    } else {
+      setAuthError('Wrong password');
+    }
+  };
+
+  const handleLogout = () => {
+    setIsAuthenticated(false);
+    setPasswordInput('');
+    setAuthError('');
+    setExportPreview('');
+    try {
+      sessionStorage.removeItem(ADMIN_SESSION_KEY);
+    } catch {
+      // Ignore storage errors
+    }
+  };
+
+  const updateField = <K extends keyof ShopConfig>(key: K, value: ShopConfig[K]) => {
+    setDraft((prev) => ({ ...prev, [key]: value }));
+  };
+
+  const updateProduct = (index: number, patch: Partial<ShopItem>) => {
+    setDraft((prev) => ({
+      ...prev,
+      items: prev.items.map((item, idx) => (idx === index ? { ...item, ...patch } : item)),
+    }));
+  };
+
+  const addProduct = () => {
+    if (draft.items.length >= MAX_ITEMS) return;
+    const nextIdx = draft.items.length + 1;
+    const samplePhoto = DEMO_PHOTO_OPTIONS[draft.items.length % DEMO_PHOTO_OPTIONS.length].value;
+    const newItem: ShopItem = {
+      id: `item-${Date.now()}-${nextIdx}`,
+      name: `New Product ${nextIdx}`,
+      size: '250g pack',
+      price: 200,
+      photo: samplePhoto,
+      in_stock: true,
+    };
+    setDraft((prev) => ({ ...prev, items: [...prev.items, newItem] }));
+  };
+
+  const deleteProduct = (index: number) => {
+    setDraft((prev) => ({
+      ...prev,
+      items: prev.items.filter((_, idx) => idx !== index),
+    }));
+  };
+
+  const buildSanitizedConfig = (): ShopConfig => ({
+    ...draft,
+    shop_name: draft.shop_name.trim() || 'My Nagaland Shop',
+    town: draft.town.trim() || 'Kohima, Nagaland',
+    whatsapp_number: sanitizePhoneDigits(draft.whatsapp_number),
+    upi_id: draft.upi_id.trim(),
+    slip_text: draft.slip_text.trim(),
+    top_offer: draft.top_offer.trim(),
+    items: draft.items.slice(0, MAX_ITEMS),
+  });
+
+  const handleSave = () => {
+    const cleaned = buildSanitizedConfig();
+    setDraft(cleaned);
+    onSave(cleaned);
+    setSavedNotice(true);
+    window.setTimeout(() => setSavedNotice(false), 2200);
+  };
+
+  const handleExportConfig = async () => {
+    const cleaned = buildSanitizedConfig();
+    const jsonOutput = JSON.stringify(cleaned, null, 2);
+    setExportPreview(jsonOutput);
+    try {
+      await navigator.clipboard.writeText(jsonOutput);
+      setExportedNotice(true);
+      window.setTimeout(() => setExportedNotice(false), 2200);
+    } catch {
+      // Fallback textarea copy
+      const el = document.createElement('textarea');
+      el.value = jsonOutput;
+      document.body.appendChild(el);
+      el.select();
+      document.execCommand('copy');
+      document.body.removeChild(el);
+      setExportedNotice(true);
+      window.setTimeout(() => setExportedNotice(false), 2200);
+    }
+  };
+
+  const handleReset = () => {
+    onReset();
+    setExportPreview('');
+  };
+
+  if (!isAuthenticated) {
+    return (
+      <main className="mx-auto w-full max-w-[440px] px-3.5 py-10">
+        <section className="rounded-3xl bg-white p-6 shadow-sm border border-[#E6DFD3]">
+          <div className="flex items-center gap-3">
+            <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#ECFDF5] text-[#15803D] border border-[#BBF7D0]">
+              <Lock className="h-6 w-6" />
+            </span>
+            <div>
+              <h1 className="text-xl font-extrabold text-[#1F2937]">Admin Login</h1>
+              <p className="text-xs font-medium text-[#57534E]">
+                Hidden route · Manage shop details & products
+              </p>
+            </div>
+          </div>
+
+          <form onSubmit={handleLogin} className="mt-5 space-y-3">
+            <div>
+              <label
+                htmlFor="admin-password"
+                className="block text-sm font-semibold text-[#1F2937] mb-1"
+              >
+                Password
+              </label>
+              <input
+                id="admin-password"
+                type="password"
+                autoComplete="current-password"
+                value={passwordInput}
+                onChange={(e) => {
+                  setPasswordInput(e.target.value);
+                  if (authError) setAuthError('');
+                }}
+                placeholder="Enter admin password"
+                className="w-full min-h-[48px] rounded-xl border border-[#DDD5C7] bg-[#FAF7F2] px-3.5 text-base text-[#1F2937] focus:border-[#15803D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20"
+              />
+            </div>
+
+            {authError && (
+              <p
+                role="alert"
+                className="rounded-xl bg-[#FEF2F2] px-3.5 py-2.5 text-sm font-bold text-[#991B1B] border border-[#FECACA]"
+              >
+                {authError}
+              </p>
+            )}
+
+            <button
+              type="submit"
+              className="inline-flex w-full min-h-[48px] items-center justify-center gap-2 rounded-2xl bg-[#15803D] px-4 py-3 text-base font-bold text-white shadow-sm transition hover:bg-[#166534]"
+            >
+              <Lock className="h-5 w-5" />
+              <span>Unlock Admin Panel</span>
+            </button>
+          </form>
+
+          <button
+            type="button"
+            onClick={onGoToStorefront}
+            className="mt-3 inline-flex w-full min-h-[48px] items-center justify-center gap-2 rounded-2xl bg-[#EFE9DF] px-4 py-3 text-sm font-bold text-[#1C1917] border border-[#DDD5C7] transition hover:bg-[#E5DEC9]"
+          >
+            <ExternalLink className="h-4 w-4" />
+            <span>Back to Storefront</span>
+          </button>
+        </section>
+      </main>
+    );
+  }
+
+  const canAddMore = draft.items.length < MAX_ITEMS;
+
+  return (
+    <main className="mx-auto w-full max-w-[440px] px-3.5 py-4 space-y-4">
+      {/* Top Admin Header */}
+      <header className="rounded-3xl bg-white p-4 shadow-sm border border-[#E6DFD3]">
+        <div className="flex items-start justify-between gap-3">
+          <div>
+            <span className="inline-flex items-center gap-1 rounded-full bg-[#ECFDF5] px-2.5 py-0.5 text-[11px] font-bold text-[#15803D] border border-[#BBF7D0]">
+              Admin Panel
+            </span>
+            <h1 className="mt-1 text-xl font-extrabold text-[#1F2937]">{draft.shop_name}</h1>
+            <p className="text-xs text-[#57534E]">
+              Edits save to localStorage instantly. Export Config to update GitHub.
+            </p>
+          </div>
+          <button
+            type="button"
+            onClick={handleLogout}
+            className="inline-flex min-h-[48px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#EFE9DF] px-3 text-sm font-bold text-[#1C1917] border border-[#DDD5C7] transition hover:bg-[#E5DEC9]"
+          >
+            <LogOut className="h-4 w-4" />
+            <span>Logout</span>
+          </button>
+        </div>
+
+        <button
+          type="button"
+          onClick={onGoToStorefront}
+          className="mt-3 inline-flex w-full min-h-[48px] items-center justify-center gap-2 rounded-2xl bg-[#EFE9DF] px-4 text-sm font-bold text-[#1C1917] border border-[#DDD5C7] transition hover:bg-[#E5DEC9]"
+        >
+          <ExternalLink className="h-4 w-4" />
+          <span>View Customer Storefront (/)</span>
+        </button>
+      </header>
+
+      {/* Shop Details */}
+      <section className="rounded-3xl bg-white p-4 shadow-sm border border-[#E6DFD3] space-y-3">
+        <h2 className="text-base font-extrabold text-[#1F2937]">Shop Details</h2>
+
+        <div>
+          <label htmlFor="adm-shop-name" className="block text-sm font-semibold text-[#1F2937] mb-1">
+            Shop Name
+          </label>
+          <input
+            id="adm-shop-name"
+            type="text"
+            value={draft.shop_name}
+            onChange={(e) => updateField('shop_name', e.target.value)}
+            className="w-full min-h-[48px] rounded-xl border border-[#DDD5C7] bg-[#FAF7F2] px-3.5 text-base text-[#1F2937] focus:border-[#15803D] focus:bg-white focus:outline-none"
+          />
+        </div>
+
+        <div>
+          <label htmlFor="adm-wa-number" className="block text-sm font-semibold text-[#1F2937] mb-1">
+            WhatsApp Number
+          </label>
+          <div className="flex gap-2">
+            <input
+              id="adm-wa-number"
+              type={showNumber ? 'tel' : 'password'}
+              inputMode="numeric"
+              autoComplete="off"
+              value={draft.whatsapp_number}
+              onChange={(e) => updateField('whatsapp_number', e.target.value)}
+              placeholder="9198XXXXXXXX"
+              className="min-w-0 flex-1 min-h-[48px] rounded-xl border border-[#DDD5C7] bg-[#FAF7F2] px-3.5 text-base text-[#1F2937] focus:border-[#15803D] focus:bg-white focus:outline-none"
+            />
+            <button
+              type="button"
+              onClick={() => setShowNumber((s) => !s)}
+              aria-label={showNumber ? 'Hide WhatsApp number' : 'Show WhatsApp number'}
+              className="inline-flex min-h-[48px] min-w-[48px] shrink-0 items-center justify-center rounded-xl bg-[#EFE9DF] text-[#1C1917] border border-[#DDD5C7]"
+            >
+              {showNumber ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+            </button>
+          </div>
+          <p className="mt-1 text-[11px] text-[#57534E]">
+            Storefront uses this only inside https://wa.me/ buttons.
+          </p>
+        </div>
+
+        <div>
+          <label htmlFor="adm-upi" className="block text-sm font-semibold text-[#1F2937] mb-1">
+            UPI ID
+          </label>
+          <input
+            id="adm-upi"
+            type="text"
+            value={draft.upi_id}
+            onChange={(e) => updateField('upi_id', e.target.value)}
+            placeholder="name@upi (kept in admin config only)"
+            className="w-full min-h-[48px] rounded-xl border border-[#DDD5C7] bg-[#FAF7F2] px-3.5 text-base text-[#1F2937] focus:border-[#15803D] focus:bg-white focus:outline-none"
+          />
+        </div>
+
+        <div>
+          <label htmlFor="adm-slip-text" className="block text-sm font-semibold text-[#1F2937] mb-1">
+            Slip Text
+          </label>
+          <textarea
+            id="adm-slip-text"
+            rows={2}
+            value={draft.slip_text}
+            onChange={(e) => updateField('slip_text', e.target.value)}
+            placeholder="Footer text shown on Order Slip PNG"
+            className="w-full rounded-xl border border-[#DDD5C7] bg-[#FAF7F2] px-3.5 py-2.5 text-base text-[#1F2937] focus:border-[#15803D] focus:bg-white focus:outline-none"
+          />
+        </div>
+
+        <div>
+          <label htmlFor="adm-status-text" className="block text-sm font-semibold text-[#1F2937] mb-1">
+            Status Text (Top Offer)
+          </label>
+          <textarea
+            id="adm-status-text"
+            rows={2}
+            value={draft.top_offer}
+            onChange={(e) => updateField('top_offer', e.target.value)}
+            placeholder="Offer text shown on 9:16 WhatsApp Status Card"
+            className="w-full rounded-xl border border-[#DDD5C7] bg-[#FAF7F2] px-3.5 py-2.5 text-base text-[#1F2937] focus:border-[#15803D] focus:bg-white focus:outline-none"
+          />
+        </div>
+      </section>
+
+      {/* Products CRUD */}
+      <section className="rounded-3xl bg-white p-4 shadow-sm border border-[#E6DFD3]">
+        <div className="flex items-center justify-between gap-2 mb-3">
+          <div>
+            <h2 className="text-base font-extrabold text-[#1F2937]">
+              Products ({draft.items.length}/{MAX_ITEMS})
+            </h2>
+            <p className="text-xs text-[#57534E]">Add, edit, or delete catalog items.</p>
+          </div>
+          <button
+            type="button"
+            onClick={addProduct}
+            disabled={!canAddMore}
+            className="inline-flex min-h-[48px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#15803D] px-3.5 text-sm font-bold text-white transition hover:bg-[#166534] disabled:cursor-not-allowed disabled:opacity-50"
+          >
+            <Plus className="h-4 w-4" />
+            <span>Add</span>
+          </button>
+        </div>
+
+        <div className="space-y-3">
+          {draft.items.map((item, idx) => (
+            <div
+              key={item.id}
+              className="rounded-2xl bg-[#FAF7F2] p-3 border border-[#E6DFD3] space-y-2.5"
+            >
+              <div className="flex items-center justify-between gap-2">
+                <span className="text-xs font-bold text-[#57534E]">Product #{idx + 1}</span>
+                <div className="flex items-center gap-2">
+                  <button
+                    type="button"
+                    onClick={() => updateProduct(idx, { in_stock: !item.in_stock })}
+                    className={`min-h-[48px] rounded-xl px-3 text-xs font-bold border transition ${
+                      item.in_stock
+                        ? 'bg-[#ECFDF5] text-[#15803D] border-[#BBF7D0]'
+                        : 'bg-[#FEF2F2] text-[#991B1B] border-[#FECACA]'
+                    }`}
+                  >
+                    {item.in_stock ? 'In Stock' : 'Out of Stock'}
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => deleteProduct(idx)}
+                    aria-label={`Delete ${item.name}`}
+                    className="inline-flex min-h-[48px] min-w-[48px] items-center justify-center rounded-xl bg-white text-[#991B1B] border border-[#FECACA]"
+                  >
+                    <Trash2 className="h-4 w-4" />
+                  </button>
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#57534E] mb-1">Name</label>
+                <input
+                  type="text"
+                  value={item.name}
+                  onChange={(e) => updateProduct(idx, { name: e.target.value })}
+                  placeholder="Product name"
+                  className="w-full min-h-[48px] rounded-xl border border-[#DDD5C7] bg-white px-3 text-base text-[#1F2937]"
+                />
+              </div>
+
+              <div className="grid grid-cols-2 gap-2">
+                <div>
+                  <label className="block text-xs font-semibold text-[#57534E] mb-1">Price (₹)</label>
+                  <input
+                    type="number"
+                    min={0}
+                    value={item.price}
+                    onChange={(e) =>
+                      updateProduct(idx, { price: Math.max(0, Number(e.target.value) || 0) })
+                    }
+                    className="w-full min-h-[48px] rounded-xl border border-[#DDD5C7] bg-white px-3 text-base text-[#1F2937]"
+                  />
+                </div>
+                <div>
+                  <label className="block text-xs font-semibold text-[#57534E] mb-1">Unit</label>
+                  <input
+                    type="text"
+                    value={item.size}
+                    onChange={(e) => updateProduct(idx, { size: e.target.value })}
+                    placeholder="e.g. 250g jar"
+                    className="w-full min-h-[48px] rounded-xl border border-[#DDD5C7] bg-white px-3 text-base text-[#1F2937]"
+                  />
+                </div>
+              </div>
+
+              <div>
+                <label className="block text-xs font-semibold text-[#57534E] mb-1">Image URL</label>
+                <input
+                  type="text"
+                  value={item.photo}
+                  onChange={(e) => updateProduct(idx, { photo: e.target.value })}
+                  placeholder="https://... or preset below"
+                  className="w-full min-h-[48px] rounded-xl border border-[#DDD5C7] bg-white px-3 text-base text-[#1F2937]"
+                />
+              </div>
+
+              <select
+                value={
+                  DEMO_PHOTO_OPTIONS.some((opt) => opt.value === item.photo)
+                    ? item.photo
+                    : '__custom__'
+                }
+                onChange={(e) => {
+                  if (e.target.value !== '__custom__') {
+                    updateProduct(idx, { photo: e.target.value });
+                  }
+                }}
+                aria-label={`Choose demo image for ${item.name}`}
+                className="w-full min-h-[48px] rounded-xl border border-[#DDD5C7] bg-white px-3 text-base text-[#1F2937]"
+              >
+                {DEMO_PHOTO_OPTIONS.map((opt) => (
+                  <option key={opt.label} value={opt.value}>
+                    Preset: {opt.label}
+                  </option>
+                ))}
+                <option value="__custom__">Custom Image URL</option>
+              </select>
+            </div>
+          ))}
+        </div>
+      </section>
+
+      {/* Save / Export / Reset Actions */}
+      <section className="rounded-3xl bg-white p-4 shadow-sm border border-[#E6DFD3] space-y-2.5">
+        <button
+          type="button"
+          onClick={handleSave}
+          className="inline-flex w-full min-h-[48px] items-center justify-center gap-2 rounded-2xl bg-[#15803D] px-4 py-3 text-base font-bold text-white shadow-sm transition hover:bg-[#166534]"
+        >
+          {savedNotice ? (
+            <>
+              <Check className="h-5 w-5" />
+              <span>Saved to localStorage!</span>
+            </>
+          ) : (
+            <>
+              <Save className="h-5 w-5" />
+              <span>Save Changes</span>
+            </>
+          )}
+        </button>
+
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={() => void handleExportConfig()}
+            className="inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-2xl bg-[#EFE9DF] px-3 text-sm font-bold text-[#1C1917] border border-[#DDD5C7] transition hover:bg-[#E5DEC9]"
+          >
+            {exportedNotice ? <Check className="h-4 w-4 text-[#15803D]" /> : <Copy className="h-4 w-4" />}
+            <span>{exportedNotice ? 'Copied!' : 'Export Config'}</span>
+          </button>
+
+          <button
+            type="button"
+            onClick={handleReset}
+            className="inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-2xl bg-[#EFE9DF] px-3 text-sm font-bold text-[#1C1917] border border-[#DDD5C7] transition hover:bg-[#E5DEC9]"
+          >
+            <RotateCcw className="h-4 w-4" />
+            <span>Reset to Default</span>
+          </button>
+        </div>
+
+        {exportPreview && (
+          <div className="pt-1">
+            <p className="text-xs font-semibold text-[#57534E] mb-1">
+              Exported JSON (paste into src/config/shopConfig.ts in GitHub):
+            </p>
+            <textarea
+              readOnly
+              rows={6}
+              value={exportPreview}
+              className="w-full rounded-xl border border-[#DDD5C7] bg-[#FAF7F2] p-2.5 font-mono text-xs text-[#1F2937]"
+            />
+          </div>
+        )}
+      </section>
+    </main>
+  );
+}

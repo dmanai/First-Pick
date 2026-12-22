@@ -3,7 +3,6 @@ import {
   ClipboardList,
   FileImage,
   MessageCircle,
-  Settings,
   Sparkles,
   Store,
 } from 'lucide-react';
@@ -22,13 +21,17 @@ import { OrderSlip } from './components/OrderSlip';
 import { StatusCard } from './components/StatusCard';
 import { Tracker } from './components/Tracker';
 import { MessageBlocks } from './components/MessageBlocks';
-import { ConfigSwap } from './components/ConfigSwap';
+import { AdminPanel } from './components/AdminPanel';
 import { buildWhatsAppUrl } from './utils/whatsapp';
 
 const CONFIG_STORAGE_KEY = 'wa_first_nagaland_config_v1';
 const TRACKER_STORAGE_KEY = 'wa_first_nagaland_tracker_v1';
 
-type ActiveTab = 'shop' | 'slip' | 'status' | 'tracker' | 'config';
+type ActiveTab = 'shop' | 'slip' | 'status' | 'tracker';
+
+function isAdminPath(pathname: string): boolean {
+  return pathname === '/admin' || pathname.startsWith('/admin/');
+}
 
 function loadStoredConfig(): ShopConfig {
   try {
@@ -91,6 +94,7 @@ function getDefaultDeliveryDate(): string {
 }
 
 export function App() {
+  const [pathname, setPathname] = useState<string>(() => window.location.pathname);
   const [config, setConfig] = useState<ShopConfig>(() => loadStoredConfig());
   const [trackerEntries, setTrackerEntries] = useState<TrackerEntry[]>(() => loadStoredTracker());
   const [activeTab, setActiveTab] = useState<ActiveTab>('shop');
@@ -103,8 +107,16 @@ export function App() {
   }));
 
   useEffect(() => {
-    document.title = `${config.shop_name} — ${config.town}`;
-  }, [config.shop_name, config.town]);
+    const handlePopState = () => setPathname(window.location.pathname);
+    window.addEventListener('popstate', handlePopState);
+    return () => window.removeEventListener('popstate', handlePopState);
+  }, []);
+
+  useEffect(() => {
+    document.title = isAdminPath(pathname)
+      ? `Admin — ${config.shop_name}`
+      : `${config.shop_name} — ${config.town}`;
+  }, [config.shop_name, config.town, pathname]);
 
   useEffect(() => {
     try {
@@ -114,6 +126,14 @@ export function App() {
     }
   }, [trackerEntries]);
 
+  const navigateTo = (path: string) => {
+    if (window.location.pathname !== path) {
+      window.history.pushState({}, '', path);
+    }
+    setPathname(path);
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   const handleSaveConfig = (next: ShopConfig) => {
     setConfig(next);
     try {
@@ -121,7 +141,6 @@ export function App() {
     } catch {
       // Storage unavailable
     }
-    setActiveTab('shop');
   };
 
   const handleResetConfig = () => {
@@ -174,6 +193,20 @@ export function App() {
     setTrackerEntries((prev) => prev.filter((entry) => entry.id !== id));
   };
 
+  // Hidden /admin route — no links to it from the customer storefront
+  if (isAdminPath(pathname)) {
+    return (
+      <div className="min-h-screen bg-[#FAF7F2] text-[#1F2937] pb-10">
+        <AdminPanel
+          config={config}
+          onSave={handleSaveConfig}
+          onReset={handleResetConfig}
+          onGoToStorefront={() => navigateTo('/')}
+        />
+      </div>
+    );
+  }
+
   const footerChatUrl = buildWhatsAppUrl(
     config.whatsapp_number,
     `Hello ${config.shop_name}! I would like to place an order.`
@@ -184,7 +217,6 @@ export function App() {
     { id: 'slip', label: 'Slip', icon: FileImage },
     { id: 'status', label: 'Status', icon: Sparkles },
     { id: 'tracker', label: 'Tracker', icon: ClipboardList },
-    { id: 'config', label: 'Config', icon: Settings },
   ];
 
   return (
@@ -193,7 +225,7 @@ export function App() {
         {/* Top Mode Navigation — hidden when printing */}
         <nav
           aria-label="Shop sections"
-          className="no-print grid grid-cols-5 gap-1.5 rounded-2xl bg-[#EFE9DF] p-1.5 border border-[#E6DFD3]"
+          className="no-print grid grid-cols-4 gap-1.5 rounded-2xl bg-[#EFE9DF] p-1.5 border border-[#E6DFD3]"
         >
           {navTabs.map((tab) => {
             const Icon = tab.icon;
@@ -217,7 +249,7 @@ export function App() {
           })}
         </nav>
 
-        {/* Active View */}
+        {/* Active Customer View */}
         {activeTab === 'shop' && (
           <main className="space-y-4">
             <TrustHeader config={config} />
@@ -271,16 +303,6 @@ export function App() {
               onDelete={handleDeleteTrackerEntry}
             />
             <MessageBlocks config={config} slipData={slipData} />
-          </main>
-        )}
-
-        {activeTab === 'config' && (
-          <main className="space-y-4">
-            <ConfigSwap
-              config={config}
-              onSave={handleSaveConfig}
-              onReset={handleResetConfig}
-            />
           </main>
         )}
       </div>

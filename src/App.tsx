@@ -48,7 +48,7 @@ function loadStoredConfig(): ShopConfig {
       ...parsed,
       plan: mergedPlan,
       product_limit: mergedLimit,
-      items: parsed.items.slice(0, mergedLimit),
+      items: parsed.items,
     };
   } catch {
     return CONFIG;
@@ -273,9 +273,21 @@ export function App() {
                 <MessageCircle className="h-5 w-5 shrink-0" />
                 <span>Chat on WhatsApp</span>
               </a>
-              <p className="text-xs font-medium text-[#57534E]">
-                {config.footer_link} · {config.town}
-              </p>
+              <div className="flex items-center justify-between gap-2 pt-0.5">
+                <p className="text-xs font-medium text-[#57534E]">
+                  {config.footer_link} · {config.town}
+                </p>
+                <a
+                  href="/admin"
+                  onClick={(e) => {
+                    e.preventDefault();
+                    navigateTo('/admin');
+                  }}
+                  className="no-print text-[10px] font-medium text-[#A8A29E] hover:text-[#57534E] transition"
+                >
+                  Admin
+                </a>
+              </div>
             </footer>
           </main>
         )}

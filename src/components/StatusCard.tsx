@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Download, RefreshCw, Sparkles } from 'lucide-react';
-import { ShopConfig } from '../types';
+import { PLAN_LIMITS, ShopConfig } from '../types';
 import { downloadDataUrl, drawRoundedRect, loadImageSafe, wrapTextLines } from '../utils/canvasDraw';
 import { formatINR } from '../utils/whatsapp';
 
@@ -18,8 +18,10 @@ export function StatusCard({ config }: StatusCardProps) {
     setOfferText(config.top_offer);
   }, [config.top_offer]);
 
-  const top3 = config.items.filter((i) => i.in_stock).slice(0, 3);
-  const displayTop3 = top3.length >= 3 ? top3 : config.items.slice(0, 3);
+  const effectiveLimit = config.product_limit || PLAN_LIMITS[config.plan] || PLAN_LIMITS.Free;
+  const planItems = config.items.slice(0, effectiveLimit);
+  const top3 = planItems.filter((i) => i.in_stock).slice(0, 3);
+  const displayTop3 = top3.length >= 3 ? top3 : planItems.slice(0, 3);
 
   const renderCanvas = useCallback(async () => {
     const canvas = canvasRef.current;

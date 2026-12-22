@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import { ClipboardPlus, Download, FileImage, CheckCircle2 } from 'lucide-react';
-import { OrderSlipData, ShopConfig } from '../types';
+import { OrderSlipData, PLAN_LIMITS, ShopConfig } from '../types';
 import { downloadDataUrl, drawRoundedRect, wrapTextLines } from '../utils/canvasDraw';
 import { formatINR } from '../utils/whatsapp';
 
@@ -16,8 +16,10 @@ export function OrderSlip({ config, slipData, onChange, onAddToTracker }: OrderS
   const [pngUrl, setPngUrl] = useState<string>('');
   const [justGenerated, setJustGenerated] = useState(false);
 
+  const effectiveLimit = config.product_limit || PLAN_LIMITS[config.plan] || PLAN_LIMITS.Free;
+  const availableItems = config.items.slice(0, effectiveLimit);
   const selectedItem =
-    config.items.find((i) => i.id === slipData.item_id) || config.items[0] || null;
+    availableItems.find((i) => i.id === slipData.item_id) || availableItems[0] || null;
   const qty = Math.max(1, Number(slipData.qty) || 1);
   const total = selectedItem ? selectedItem.price * qty : 0;
 
@@ -225,7 +227,7 @@ export function OrderSlip({ config, slipData, onChange, onAddToTracker }: OrderS
             onChange={(e) => onChange({ ...slipData, item_id: e.target.value })}
             className="w-full min-h-[48px] rounded-xl border border-[#DDD5C7] bg-[#FAF7F2] px-3.5 text-base text-[#1F2937] focus:border-[#15803D] focus:bg-white focus:outline-none focus:ring-2 focus:ring-[#15803D]/20"
           >
-            {config.items.map((item) => (
+            {availableItems.map((item) => (
               <option key={item.id} value={item.id}>
                 {item.name} — {item.size} ({formatINR(item.price)})
                 {item.in_stock ? '' : ' [Out of Stock]'}

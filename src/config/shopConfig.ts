@@ -23,8 +23,8 @@ export const CONFIG: ShopConfig = {
   top_offer: 'Fresh Harvest Week — Free town delivery on 2+ jars!',
   upi_id: '',
   slip_text: 'Please share this slip inside the WhatsApp chat to confirm.',
-  plan: 'Premium',
-  product_limit: 8,
+  plan: 'Free',
+  product_limit: 4,
   items: [
     {
       id: 'raja-mircha-pickle',

@@ -105,6 +105,8 @@ export function AdminPanel({
 
   const effectivePlan: PlanTier = draft.plan in PLAN_LIMITS ? draft.plan : 'Free';
   const productLimit = draft.product_limit || PLAN_LIMITS[effectivePlan];
+  const visibleItems = draft.items.slice(0, productLimit);
+  const usedCount = visibleItems.length;
 
   const addProduct = () => {
     if (draft.items.length >= productLimit) return;
@@ -141,7 +143,7 @@ export function AdminPanel({
       top_offer: draft.top_offer.trim(),
       plan,
       product_limit: limit,
-      items: draft.items.slice(0, limit),
+      items: draft.items,
     };
   };
 
@@ -248,12 +250,12 @@ export function AdminPanel({
     );
   }
 
-  const canAddMore = draft.items.length < productLimit;
+  const canAddMore = usedCount < productLimit;
   const nextTierLabel = effectivePlan === 'Free' ? 'Premium' : effectivePlan === 'Premium' ? 'Gold' : null;
   const nextTierLimit = nextTierLabel ? PLAN_LIMITS[nextTierLabel] : null;
   const usageLabel = nextTierLabel
-    ? `${draft.items.length} / ${productLimit} used - Upgrade to ${nextTierLabel} for ${nextTierLimit}`
-    : `${draft.items.length} / ${productLimit} used`;
+    ? `${usedCount} / ${productLimit} used - Upgrade to ${nextTierLabel} for ${nextTierLimit}`
+    : `${usedCount} / ${productLimit} used`;
   const upgradeUrl = nextTierLabel
     ? buildWhatsAppUrl(
         draft.whatsapp_number,
@@ -389,7 +391,7 @@ export function AdminPanel({
         <div className="flex items-center justify-between gap-2 mb-3">
           <div>
             <h2 className="text-base font-extrabold text-[#1F2937]">
-              Products ({draft.items.length}/{productLimit})
+              Products ({usedCount}/{productLimit})
             </h2>
             <p className="text-xs font-medium text-[#57534E]">{effectivePlan} Plan</p>
           </div>
@@ -421,7 +423,7 @@ export function AdminPanel({
         </div>
 
         <div className="space-y-3">
-          {draft.items.map((item, idx) => (
+          {visibleItems.map((item, idx) => (
             <div
               key={item.id}
               className="rounded-2xl bg-[#FAF7F2] p-3 border border-[#E6DFD3] space-y-2.5"

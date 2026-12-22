@@ -1,0 +1,70 @@
+import { MapPin, MessageCircle, ShieldCheck, Truck, Wallet } from 'lucide-react';
+import { ShopConfig } from '../types';
+import { buildWhatsAppUrl } from '../utils/whatsapp';
+
+interface TrustHeaderProps {
+  config: ShopConfig;
+}
+
+export function TrustHeader({ config }: TrustHeaderProps) {
+  const chatUrl = buildWhatsAppUrl(
+    config.whatsapp_number,
+    `Hello ${config.shop_name}! I saw your shop page and would like to enquire.`
+  );
+
+  return (
+    <header className="rounded-3xl bg-white p-4 shadow-sm border border-[#E6DFD3]">
+      <div className="flex items-start gap-3.5">
+        <div className="h-16 w-16 shrink-0 overflow-hidden rounded-2xl bg-[#EFE9DF] border border-[#E6DFD3]">
+          <img
+            src={config.shop_photo}
+            alt={config.shop_name}
+            className="h-full w-full object-cover"
+          />
+        </div>
+
+        <div className="min-w-0 flex-1">
+          <div className="inline-flex items-center gap-1 rounded-full bg-[#ECFDF5] px-2.5 py-0.5 text-xs font-semibold text-[#15803D] border border-[#BBF7D0]">
+            <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+            <span>Direct WhatsApp Shop</span>
+          </div>
+
+          <h1 className="mt-1.5 text-xl font-extrabold leading-tight text-[#1F2937] break-words">
+            {config.shop_name}
+          </h1>
+
+          <p className="mt-1 flex items-center gap-1 text-sm font-medium text-[#57534E]">
+            <MapPin className="h-4 w-4 shrink-0 text-[#15803D]" />
+            <span className="truncate">{config.town}</span>
+          </p>
+        </div>
+      </div>
+
+      <div className="mt-4 space-y-2 rounded-2xl bg-[#EFE9DF] p-3 text-sm text-[#1F2937]">
+        <div className="flex items-start gap-2.5">
+          <Truck className="mt-0.5 h-4 w-4 shrink-0 text-[#15803D]" />
+          <p className="leading-snug">{config.delivery_note}</p>
+        </div>
+        <div className="flex items-start gap-2.5">
+          <Wallet className="mt-0.5 h-4 w-4 shrink-0 text-[#15803D]" />
+          <p className="leading-snug">{config.payment_note}</p>
+        </div>
+      </div>
+
+      <div className="mt-4">
+        <a
+          href={chatUrl}
+          target="_blank"
+          rel="noopener noreferrer"
+          className="inline-flex w-full min-h-[48px] items-center justify-center gap-2 rounded-2xl bg-[#15803D] px-5 py-3 text-base font-bold text-white shadow-sm transition hover:bg-[#166534] active:scale-[0.99] focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[#15803D]"
+        >
+          <MessageCircle className="h-5 w-5 shrink-0" />
+          <span>Chat on WhatsApp</span>
+        </a>
+        <p className="mt-2 text-center text-xs text-[#57534E]">
+          No app download. No login. No cart. Order directly on WhatsApp.
+        </p>
+      </div>
+    </header>
+  );
+}

@@ -1,29 +1,53 @@
 import { useEffect, useState } from 'react';
 import {
   Check,
+  ClipboardList,
   Copy,
+  ExternalLink,
   Eye,
   EyeOff,
+  FileImage,
   Lock,
   LogOut,
   MessageCircle,
   Plus,
   RotateCcw,
   Save,
+  Settings,
+  Sparkles,
   Trash2,
-  ExternalLink,
 } from 'lucide-react';
 import { adminPassword } from '../config/shopConfig';
-import { PLAN_LIMITS, PlanTier, ShopConfig, ShopItem } from '../types';
+import {
+  OrderSlipData,
+  OrderStatus,
+  PLAN_LIMITS,
+  PlanTier,
+  ShopConfig,
+  ShopItem,
+  TrackerEntry,
+} from '../types';
 import { DEMO_ART } from '../utils/placeholderArt';
 import { buildWhatsAppUrl, sanitizePhoneDigits } from '../utils/whatsapp';
+import { OrderSlip } from './OrderSlip';
+import { StatusCard } from './StatusCard';
+import { Tracker } from './Tracker';
+import { MessageBlocks } from './MessageBlocks';
 
 interface AdminPanelProps {
   config: ShopConfig;
+  slipData: OrderSlipData;
+  trackerEntries: TrackerEntry[];
+  onSlipChange: (next: OrderSlipData) => void;
+  onAddTrackerEntry: (entry: Omit<TrackerEntry, 'id' | 'updated_at'>) => void;
+  onUpdateTrackerStatus: (id: string, status: OrderStatus) => void;
+  onDeleteTrackerEntry: (id: string) => void;
   onSave: (next: ShopConfig) => void;
   onReset: () => void;
   onGoToStorefront: () => void;
 }
+
+type AdminTab = 'manage' | 'slip' | 'status' | 'tracker';
 
 const DEMO_PHOTO_OPTIONS = [
   { label: 'Chilli Pickle', value: DEMO_ART.chilliPickle },
@@ -38,6 +62,12 @@ const DEMO_PHOTO_OPTIONS = [
 
 export function AdminPanel({
   config,
+  slipData,
+  trackerEntries,
+  onSlipChange,
+  onAddTrackerEntry,
+  onUpdateTrackerStatus,
+  onDeleteTrackerEntry,
   onSave,
   onReset,
   onGoToStorefront,
@@ -46,6 +76,7 @@ export function AdminPanel({
   const [isAuthenticated, setIsAuthenticated] = useState<boolean>(false);
   const [passwordInput, setPasswordInput] = useState('');
   const [authError, setAuthError] = useState('');
+  const [adminTab, setAdminTab] = useState<AdminTab>('manage');
 
   const [draft, setDraft] = useState<ShopConfig>(config);
   const [showNumber, setShowNumber] = useState(false);
@@ -63,6 +94,7 @@ export function AdminPanel({
       setIsAuthenticated(true);
       setAuthError('');
       setPasswordInput('');
+      setAdminTab('manage');
     } else {
       setAuthError('Wrong password');
     }
@@ -92,7 +124,7 @@ export function AdminPanel({
   const usedCount = visibleItems.length;
 
   const addProduct = () => {
-    if (draft.items.length >= productLimit) return;
+    if (usedCount >= productLimit) return;
     const nextIdx = draft.items.length + 1;
     const samplePhoto = DEMO_PHOTO_OPTIONS[draft.items.length % DEMO_PHOTO_OPTIONS.length].value;
     const newItem: ShopItem = {
@@ -147,7 +179,6 @@ export function AdminPanel({
       setExportedNotice(true);
       window.setTimeout(() => setExportedNotice(false), 2200);
     } catch {
-      // Fallback textarea copy
       const el = document.createElement('textarea');
       el.value = jsonOutput;
       document.body.appendChild(el);
@@ -164,18 +195,32 @@ export function AdminPanel({
     setExportPreview('');
   };
 
+  const handleLogSlipToTracker = (slip: OrderSlipData, itemName: string) => {
+    onAddTrackerEntry({
+      buyer_name: slip.buyer_name.trim() || 'WhatsApp Buyer',
+      item_name: itemName,
+      qty: Math.max(1, slip.qty),
+      payment_mode: slip.payment_mode,
+      delivery_date: slip.delivery_date,
+      status: 'NEW',
+      note: slip.delivery_date ? `Due ${slip.delivery_date}` : '',
+    });
+    setAdminTab('tracker');
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+
   if (!isAuthenticated) {
     return (
-      <main className="mx-auto w-full max-w-[440px] px-3.5 py-10">
-        <section className="rounded-3xl bg-white p-6 shadow-sm border border-[#E6DFD3]">
+      <main className="mx-auto w-full max-w-[440px] px-4 pt-6 pb-48 overflow-x-hidden">
+        <section className="rounded-3xl bg-white p-5 shadow-sm border border-[#E6DFD3]">
           <div className="flex items-center gap-3">
             <span className="inline-flex h-12 w-12 shrink-0 items-center justify-center rounded-2xl bg-[#ECFDF5] text-[#15803D] border border-[#BBF7D0]">
               <Lock className="h-6 w-6" />
             </span>
-            <div>
+            <div className="min-w-0">
               <h1 className="text-xl font-extrabold text-[#1F2937]">Admin Login</h1>
               <p className="text-xs font-medium text-[#57534E]">
-                Hidden route · Manage shop details & products
+                Manage shop, products, Slip, Status & Tracker
               </p>
             </div>
           </div>
@@ -246,16 +291,25 @@ export function AdminPanel({
       )
     : '';
 
+  const adminTabs: { id: AdminTab; label: string; icon: typeof Settings }[] = [
+    { id: 'manage', label: 'Shop', icon: Settings },
+    { id: 'slip', label: 'Slip', icon: FileImage },
+    { id: 'status', label: 'Status', icon: Sparkles },
+    { id: 'tracker', label: 'Tracker', icon: ClipboardList },
+  ];
+
   return (
-    <main className="mx-auto w-full max-w-[440px] px-3.5 py-4 space-y-4">
+    <main className="mx-auto w-full max-w-[440px] md:max-w-[760px] px-3.5 py-4 space-y-4 overflow-x-hidden">
       {/* Top Admin Header */}
       <header className="rounded-3xl bg-white p-4 shadow-sm border border-[#E6DFD3]">
         <div className="flex items-start justify-between gap-3">
-          <div>
+          <div className="min-w-0">
             <span className="inline-flex items-center gap-1 rounded-full bg-[#ECFDF5] px-2.5 py-0.5 text-[11px] font-bold text-[#15803D] border border-[#BBF7D0]">
               Admin Panel
             </span>
-            <h1 className="mt-1 text-xl font-extrabold text-[#1F2937]">{draft.shop_name}</h1>
+            <h1 className="mt-1 text-xl font-extrabold text-[#1F2937] break-words">
+              {draft.shop_name}
+            </h1>
             <p className="text-xs text-[#57534E]">
               Edits save to localStorage instantly. Export Config to update GitHub.
             </p>
@@ -280,289 +334,348 @@ export function AdminPanel({
         </button>
       </header>
 
-      {/* Shop Details */}
-      <section className="rounded-3xl bg-white p-4 shadow-sm border border-[#E6DFD3] space-y-3">
-        <h2 className="text-base font-extrabold text-[#1F2937]">Shop Details</h2>
+      {/* Admin Navigation Tabs — ONLY visible after login */}
+      <nav
+        aria-label="Admin sections"
+        className="no-print grid grid-cols-4 gap-1.5 rounded-2xl bg-[#EFE9DF] p-1.5 border border-[#E6DFD3]"
+      >
+        {adminTabs.map((tab) => {
+          const Icon = tab.icon;
+          const active = adminTab === tab.id;
+          return (
+            <button
+              key={tab.id}
+              type="button"
+              onClick={() => setAdminTab(tab.id)}
+              aria-current={active ? 'page' : undefined}
+              className={`flex min-h-[48px] flex-col items-center justify-center gap-0.5 rounded-xl px-1 text-[11px] font-bold transition ${
+                active
+                  ? 'bg-[#15803D] text-white shadow-sm'
+                  : 'bg-transparent text-[#57534E] hover:bg-white/70 hover:text-[#1C1917]'
+              }`}
+            >
+              <Icon className="h-4 w-4 shrink-0" />
+              <span>{tab.label}</span>
+            </button>
+          );
+        })}
+      </nav>
 
-        <div>
-          <label htmlFor="adm-shop-name" className="block text-sm font-semibold text-[#1F2937] mb-1">
-            Shop Name
-          </label>
-          <input
-            id="adm-shop-name"
-            type="text"
-            value={draft.shop_name}
-            onChange={(e) => updateField('shop_name', e.target.value)}
-            className="w-full min-h-[48px] rounded-xl border border-[#DDD5C7] bg-[#FAF7F2] px-3.5 text-base text-[#1F2937] focus:border-[#15803D] focus:bg-white focus:outline-none"
-          />
-        </div>
+      {adminTab === 'manage' && (
+        <>
+          {/* Shop Details */}
+          <section className="rounded-3xl bg-white p-4 shadow-sm border border-[#E6DFD3] space-y-3">
+            <h2 className="text-base font-extrabold text-[#1F2937]">Shop Details</h2>
 
-        <div>
-          <label htmlFor="adm-wa-number" className="block text-sm font-semibold text-[#1F2937] mb-1">
-            WhatsApp Number
-          </label>
-          <div className="flex gap-2">
-            <input
-              id="adm-wa-number"
-              type={showNumber ? 'tel' : 'password'}
-              inputMode="numeric"
-              autoComplete="off"
-              value={draft.whatsapp_number}
-              onChange={(e) => updateField('whatsapp_number', e.target.value)}
-              placeholder="9198XXXXXXXX"
-              className="min-w-0 flex-1 min-h-[48px] rounded-xl border border-[#DDD5C7] bg-[#FAF7F2] px-3.5 text-base text-[#1F2937] focus:border-[#15803D] focus:bg-white focus:outline-none"
-            />
+            <div>
+              <label htmlFor="adm-shop-name" className="block text-sm font-semibold text-[#1F2937] mb-1">
+                Shop Name
+              </label>
+              <input
+                id="adm-shop-name"
+                type="text"
+                value={draft.shop_name}
+                onChange={(e) => updateField('shop_name', e.target.value)}
+                className="w-full min-h-[48px] rounded-xl border border-[#DDD5C7] bg-[#FAF7F2] px-3.5 text-base text-[#1F2937] focus:border-[#15803D] focus:bg-white focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="adm-wa-number" className="block text-sm font-semibold text-[#1F2937] mb-1">
+                WhatsApp Number
+              </label>
+              <div className="flex gap-2">
+                <input
+                  id="adm-wa-number"
+                  type={showNumber ? 'tel' : 'password'}
+                  inputMode="numeric"
+                  autoComplete="off"
+                  value={draft.whatsapp_number}
+                  onChange={(e) => updateField('whatsapp_number', e.target.value)}
+                  placeholder="9198XXXXXXXX"
+                  className="min-w-0 flex-1 min-h-[48px] rounded-xl border border-[#DDD5C7] bg-[#FAF7F2] px-3.5 text-base text-[#1F2937] focus:border-[#15803D] focus:bg-white focus:outline-none"
+                />
+                <button
+                  type="button"
+                  onClick={() => setShowNumber((s) => !s)}
+                  aria-label={showNumber ? 'Hide WhatsApp number' : 'Show WhatsApp number'}
+                  className="inline-flex min-h-[48px] min-w-[48px] shrink-0 items-center justify-center rounded-xl bg-[#EFE9DF] text-[#1C1917] border border-[#DDD5C7]"
+                >
+                  {showNumber ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+                </button>
+              </div>
+              <p className="mt-1 text-[11px] text-[#57534E]">
+                Storefront uses this only inside https://wa.me/ buttons.
+              </p>
+            </div>
+
+            <div>
+              <label htmlFor="adm-upi" className="block text-sm font-semibold text-[#1F2937] mb-1">
+                UPI ID
+              </label>
+              <input
+                id="adm-upi"
+                type="text"
+                value={draft.upi_id}
+                onChange={(e) => updateField('upi_id', e.target.value)}
+                placeholder="name@upi (kept in admin config only)"
+                className="w-full min-h-[48px] rounded-xl border border-[#DDD5C7] bg-[#FAF7F2] px-3.5 text-base text-[#1F2937] focus:border-[#15803D] focus:bg-white focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="adm-slip-text" className="block text-sm font-semibold text-[#1F2937] mb-1">
+                Slip Text
+              </label>
+              <textarea
+                id="adm-slip-text"
+                rows={2}
+                value={draft.slip_text}
+                onChange={(e) => updateField('slip_text', e.target.value)}
+                placeholder="Footer text shown on Order Slip PNG"
+                className="w-full rounded-xl border border-[#DDD5C7] bg-[#FAF7F2] px-3.5 py-2.5 text-base text-[#1F2937] focus:border-[#15803D] focus:bg-white focus:outline-none"
+              />
+            </div>
+
+            <div>
+              <label htmlFor="adm-status-text" className="block text-sm font-semibold text-[#1F2937] mb-1">
+                Status Text (Top Offer)
+              </label>
+              <textarea
+                id="adm-status-text"
+                rows={2}
+                value={draft.top_offer}
+                onChange={(e) => updateField('top_offer', e.target.value)}
+                placeholder="Offer text shown on 9:16 WhatsApp Status Card"
+                className="w-full rounded-xl border border-[#DDD5C7] bg-[#FAF7F2] px-3.5 py-2.5 text-base text-[#1F2937] focus:border-[#15803D] focus:bg-white focus:outline-none"
+              />
+            </div>
+          </section>
+
+          {/* Products CRUD */}
+          <section className="rounded-3xl bg-white p-4 shadow-sm border border-[#E6DFD3]">
+            <div className="flex items-center justify-between gap-2 mb-3">
+              <div>
+                <h2 className="text-base font-extrabold text-[#1F2937]">
+                  Products ({usedCount}/{productLimit})
+                </h2>
+                <p className="text-xs font-medium text-[#57534E]">{effectivePlan} Plan</p>
+              </div>
+              <button
+                type="button"
+                onClick={addProduct}
+                disabled={!canAddMore}
+                className="inline-flex min-h-[48px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#15803D] px-3.5 text-sm font-bold text-white transition hover:bg-[#166534] disabled:cursor-not-allowed disabled:opacity-50"
+              >
+                <Plus className="h-4 w-4" />
+                <span>Add</span>
+              </button>
+            </div>
+
+            {/* Plan usage banner & Upgrade CTA */}
+            <div className="mb-3 rounded-2xl bg-[#EFE9DF] p-3 border border-[#DDD5C7] space-y-2">
+              <p className="text-sm font-bold text-[#1C1917]">{usageLabel}</p>
+              {nextTierLabel && (
+                <a
+                  href={upgradeUrl}
+                  target="_blank"
+                  rel="noopener noreferrer"
+                  className="inline-flex w-full min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[#15803D] px-4 text-sm font-bold text-white shadow-sm transition hover:bg-[#166534]"
+                >
+                  <MessageCircle className="h-4 w-4 shrink-0" />
+                  <span>Upgrade to {nextTierLabel} on WhatsApp</span>
+                </a>
+              )}
+            </div>
+
+            <div className="space-y-3">
+              {visibleItems.map((item, idx) => (
+                <div
+                  key={item.id}
+                  className="rounded-2xl bg-[#FAF7F2] p-3 border border-[#E6DFD3] space-y-2.5"
+                >
+                  <div className="flex items-center justify-between gap-2">
+                    <span className="text-xs font-bold text-[#57534E]">Product #{idx + 1}</span>
+                    <div className="flex items-center gap-2">
+                      <button
+                        type="button"
+                        onClick={() => updateProduct(idx, { in_stock: !item.in_stock })}
+                        className={`min-h-[48px] rounded-xl px-3 text-xs font-bold border transition ${
+                          item.in_stock
+                            ? 'bg-[#ECFDF5] text-[#15803D] border-[#BBF7D0]'
+                            : 'bg-[#FEF2F2] text-[#991B1B] border-[#FECACA]'
+                        }`}
+                      >
+                        {item.in_stock ? 'In Stock' : 'Out of Stock'}
+                      </button>
+                      <button
+                        type="button"
+                        onClick={() => deleteProduct(idx)}
+                        aria-label={`Delete ${item.name}`}
+                        className="inline-flex min-h-[48px] min-w-[48px] items-center justify-center rounded-xl bg-white text-[#991B1B] border border-[#FECACA]"
+                      >
+                        <Trash2 className="h-4 w-4" />
+                      </button>
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-[#57534E] mb-1">Name</label>
+                    <input
+                      type="text"
+                      value={item.name}
+                      onChange={(e) => updateProduct(idx, { name: e.target.value })}
+                      placeholder="Product name"
+                      className="w-full min-h-[48px] rounded-xl border border-[#DDD5C7] bg-white px-3 text-base text-[#1F2937]"
+                    />
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-2">
+                    <div>
+                      <label className="block text-xs font-semibold text-[#57534E] mb-1">Price (₹)</label>
+                      <input
+                        type="number"
+                        min={0}
+                        value={item.price}
+                        onChange={(e) =>
+                          updateProduct(idx, { price: Math.max(0, Number(e.target.value) || 0) })
+                        }
+                        className="w-full min-h-[48px] rounded-xl border border-[#DDD5C7] bg-white px-3 text-base text-[#1F2937]"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-semibold text-[#57534E] mb-1">Unit</label>
+                      <input
+                        type="text"
+                        value={item.size}
+                        onChange={(e) => updateProduct(idx, { size: e.target.value })}
+                        placeholder="e.g. 250g jar"
+                        className="w-full min-h-[48px] rounded-xl border border-[#DDD5C7] bg-white px-3 text-base text-[#1F2937]"
+                      />
+                    </div>
+                  </div>
+
+                  <div>
+                    <label className="block text-xs font-semibold text-[#57534E] mb-1">Image URL</label>
+                    <input
+                      type="text"
+                      value={item.photo}
+                      onChange={(e) => updateProduct(idx, { photo: e.target.value })}
+                      placeholder="https://... or preset below"
+                      className="w-full min-h-[48px] rounded-xl border border-[#DDD5C7] bg-white px-3 text-base text-[#1F2937]"
+                    />
+                  </div>
+
+                  <select
+                    value={
+                      DEMO_PHOTO_OPTIONS.some((opt) => opt.value === item.photo)
+                        ? item.photo
+                        : '__custom__'
+                    }
+                    onChange={(e) => {
+                      if (e.target.value !== '__custom__') {
+                        updateProduct(idx, { photo: e.target.value });
+                      }
+                    }}
+                    aria-label={`Choose demo image for ${item.name}`}
+                    className="w-full min-h-[48px] rounded-xl border border-[#DDD5C7] bg-white px-3 text-base text-[#1F2937]"
+                  >
+                    {DEMO_PHOTO_OPTIONS.map((opt) => (
+                      <option key={opt.label} value={opt.value}>
+                        Preset: {opt.label}
+                      </option>
+                    ))}
+                    <option value="__custom__">Custom Image URL</option>
+                  </select>
+                </div>
+              ))}
+            </div>
+          </section>
+
+          {/* Save / Export / Reset Actions */}
+          <section className="rounded-3xl bg-white p-4 shadow-sm border border-[#E6DFD3] space-y-2.5">
             <button
               type="button"
-              onClick={() => setShowNumber((s) => !s)}
-              aria-label={showNumber ? 'Hide WhatsApp number' : 'Show WhatsApp number'}
-              className="inline-flex min-h-[48px] min-w-[48px] shrink-0 items-center justify-center rounded-xl bg-[#EFE9DF] text-[#1C1917] border border-[#DDD5C7]"
+              onClick={handleSave}
+              className="inline-flex w-full min-h-[48px] items-center justify-center gap-2 rounded-2xl bg-[#15803D] px-4 py-3 text-base font-bold text-white shadow-sm transition hover:bg-[#166534]"
             >
-              {showNumber ? <EyeOff className="h-5 w-5" /> : <Eye className="h-5 w-5" />}
+              {savedNotice ? (
+                <>
+                  <Check className="h-5 w-5" />
+                  <span>Saved to localStorage!</span>
+                </>
+              ) : (
+                <>
+                  <Save className="h-5 w-5" />
+                  <span>Save Changes</span>
+                </>
+              )}
             </button>
-          </div>
-          <p className="mt-1 text-[11px] text-[#57534E]">
-            Storefront uses this only inside https://wa.me/ buttons.
-          </p>
-        </div>
 
-        <div>
-          <label htmlFor="adm-upi" className="block text-sm font-semibold text-[#1F2937] mb-1">
-            UPI ID
-          </label>
-          <input
-            id="adm-upi"
-            type="text"
-            value={draft.upi_id}
-            onChange={(e) => updateField('upi_id', e.target.value)}
-            placeholder="name@upi (kept in admin config only)"
-            className="w-full min-h-[48px] rounded-xl border border-[#DDD5C7] bg-[#FAF7F2] px-3.5 text-base text-[#1F2937] focus:border-[#15803D] focus:bg-white focus:outline-none"
-          />
-        </div>
-
-        <div>
-          <label htmlFor="adm-slip-text" className="block text-sm font-semibold text-[#1F2937] mb-1">
-            Slip Text
-          </label>
-          <textarea
-            id="adm-slip-text"
-            rows={2}
-            value={draft.slip_text}
-            onChange={(e) => updateField('slip_text', e.target.value)}
-            placeholder="Footer text shown on Order Slip PNG"
-            className="w-full rounded-xl border border-[#DDD5C7] bg-[#FAF7F2] px-3.5 py-2.5 text-base text-[#1F2937] focus:border-[#15803D] focus:bg-white focus:outline-none"
-          />
-        </div>
-
-        <div>
-          <label htmlFor="adm-status-text" className="block text-sm font-semibold text-[#1F2937] mb-1">
-            Status Text (Top Offer)
-          </label>
-          <textarea
-            id="adm-status-text"
-            rows={2}
-            value={draft.top_offer}
-            onChange={(e) => updateField('top_offer', e.target.value)}
-            placeholder="Offer text shown on 9:16 WhatsApp Status Card"
-            className="w-full rounded-xl border border-[#DDD5C7] bg-[#FAF7F2] px-3.5 py-2.5 text-base text-[#1F2937] focus:border-[#15803D] focus:bg-white focus:outline-none"
-          />
-        </div>
-      </section>
-
-      {/* Products CRUD */}
-      <section className="rounded-3xl bg-white p-4 shadow-sm border border-[#E6DFD3]">
-        <div className="flex items-center justify-between gap-2 mb-3">
-          <div>
-            <h2 className="text-base font-extrabold text-[#1F2937]">
-              Products ({usedCount}/{productLimit})
-            </h2>
-            <p className="text-xs font-medium text-[#57534E]">{effectivePlan} Plan</p>
-          </div>
-          <button
-            type="button"
-            onClick={addProduct}
-            disabled={!canAddMore}
-            className="inline-flex min-h-[48px] shrink-0 items-center justify-center gap-1.5 rounded-xl bg-[#15803D] px-3.5 text-sm font-bold text-white transition hover:bg-[#166534] disabled:cursor-not-allowed disabled:opacity-50"
-          >
-            <Plus className="h-4 w-4" />
-            <span>Add</span>
-          </button>
-        </div>
-
-        {/* Plan usage banner & Upgrade CTA */}
-        <div className="mb-3 rounded-2xl bg-[#EFE9DF] p-3 border border-[#DDD5C7] space-y-2">
-          <p className="text-sm font-bold text-[#1C1917]">{usageLabel}</p>
-          {nextTierLabel && (
-            <a
-              href={upgradeUrl}
-              target="_blank"
-              rel="noopener noreferrer"
-              className="inline-flex w-full min-h-[48px] items-center justify-center gap-2 rounded-xl bg-[#15803D] px-4 text-sm font-bold text-white shadow-sm transition hover:bg-[#166534]"
-            >
-              <MessageCircle className="h-4 w-4 shrink-0" />
-              <span>Upgrade to {nextTierLabel} on WhatsApp</span>
-            </a>
-          )}
-        </div>
-
-        <div className="space-y-3">
-          {visibleItems.map((item, idx) => (
-            <div
-              key={item.id}
-              className="rounded-2xl bg-[#FAF7F2] p-3 border border-[#E6DFD3] space-y-2.5"
-            >
-              <div className="flex items-center justify-between gap-2">
-                <span className="text-xs font-bold text-[#57534E]">Product #{idx + 1}</span>
-                <div className="flex items-center gap-2">
-                  <button
-                    type="button"
-                    onClick={() => updateProduct(idx, { in_stock: !item.in_stock })}
-                    className={`min-h-[48px] rounded-xl px-3 text-xs font-bold border transition ${
-                      item.in_stock
-                        ? 'bg-[#ECFDF5] text-[#15803D] border-[#BBF7D0]'
-                        : 'bg-[#FEF2F2] text-[#991B1B] border-[#FECACA]'
-                    }`}
-                  >
-                    {item.in_stock ? 'In Stock' : 'Out of Stock'}
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => deleteProduct(idx)}
-                    aria-label={`Delete ${item.name}`}
-                    className="inline-flex min-h-[48px] min-w-[48px] items-center justify-center rounded-xl bg-white text-[#991B1B] border border-[#FECACA]"
-                  >
-                    <Trash2 className="h-4 w-4" />
-                  </button>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-[#57534E] mb-1">Name</label>
-                <input
-                  type="text"
-                  value={item.name}
-                  onChange={(e) => updateProduct(idx, { name: e.target.value })}
-                  placeholder="Product name"
-                  className="w-full min-h-[48px] rounded-xl border border-[#DDD5C7] bg-white px-3 text-base text-[#1F2937]"
-                />
-              </div>
-
-              <div className="grid grid-cols-2 gap-2">
-                <div>
-                  <label className="block text-xs font-semibold text-[#57534E] mb-1">Price (₹)</label>
-                  <input
-                    type="number"
-                    min={0}
-                    value={item.price}
-                    onChange={(e) =>
-                      updateProduct(idx, { price: Math.max(0, Number(e.target.value) || 0) })
-                    }
-                    className="w-full min-h-[48px] rounded-xl border border-[#DDD5C7] bg-white px-3 text-base text-[#1F2937]"
-                  />
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold text-[#57534E] mb-1">Unit</label>
-                  <input
-                    type="text"
-                    value={item.size}
-                    onChange={(e) => updateProduct(idx, { size: e.target.value })}
-                    placeholder="e.g. 250g jar"
-                    className="w-full min-h-[48px] rounded-xl border border-[#DDD5C7] bg-white px-3 text-base text-[#1F2937]"
-                  />
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold text-[#57534E] mb-1">Image URL</label>
-                <input
-                  type="text"
-                  value={item.photo}
-                  onChange={(e) => updateProduct(idx, { photo: e.target.value })}
-                  placeholder="https://... or preset below"
-                  className="w-full min-h-[48px] rounded-xl border border-[#DDD5C7] bg-white px-3 text-base text-[#1F2937]"
-                />
-              </div>
-
-              <select
-                value={
-                  DEMO_PHOTO_OPTIONS.some((opt) => opt.value === item.photo)
-                    ? item.photo
-                    : '__custom__'
-                }
-                onChange={(e) => {
-                  if (e.target.value !== '__custom__') {
-                    updateProduct(idx, { photo: e.target.value });
-                  }
-                }}
-                aria-label={`Choose demo image for ${item.name}`}
-                className="w-full min-h-[48px] rounded-xl border border-[#DDD5C7] bg-white px-3 text-base text-[#1F2937]"
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => void handleExportConfig()}
+                className="inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-2xl bg-[#EFE9DF] px-3 text-sm font-bold text-[#1C1917] border border-[#DDD5C7] transition hover:bg-[#E5DEC9]"
               >
-                {DEMO_PHOTO_OPTIONS.map((opt) => (
-                  <option key={opt.label} value={opt.value}>
-                    Preset: {opt.label}
-                  </option>
-                ))}
-                <option value="__custom__">Custom Image URL</option>
-              </select>
+                {exportedNotice ? (
+                  <Check className="h-4 w-4 text-[#15803D]" />
+                ) : (
+                  <Copy className="h-4 w-4" />
+                )}
+                <span>{exportedNotice ? 'Copied!' : 'Export Config'}</span>
+              </button>
+
+              <button
+                type="button"
+                onClick={handleReset}
+                className="inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-2xl bg-[#EFE9DF] px-3 text-sm font-bold text-[#1C1917] border border-[#DDD5C7] transition hover:bg-[#E5DEC9]"
+              >
+                <RotateCcw className="h-4 w-4" />
+                <span>Reset to Default</span>
+              </button>
             </div>
-          ))}
+
+            {exportPreview && (
+              <div className="pt-1">
+                <p className="text-xs font-semibold text-[#57534E] mb-1">
+                  Exported JSON (paste into src/config/shopConfig.ts in GitHub):
+                </p>
+                <textarea
+                  readOnly
+                  rows={6}
+                  value={exportPreview}
+                  className="w-full rounded-xl border border-[#DDD5C7] bg-[#FAF7F2] p-2.5 font-mono text-xs text-[#1F2937]"
+                />
+              </div>
+            )}
+          </section>
+        </>
+      )}
+
+      {adminTab === 'slip' && (
+        <OrderSlip
+          config={config}
+          slipData={slipData}
+          onChange={onSlipChange}
+          onAddToTracker={handleLogSlipToTracker}
+        />
+      )}
+
+      {adminTab === 'status' && <StatusCard config={config} />}
+
+      {adminTab === 'tracker' && (
+        <div className="space-y-4">
+          <Tracker
+            entries={trackerEntries}
+            items={visibleItems}
+            onAdd={onAddTrackerEntry}
+            onUpdateStatus={onUpdateTrackerStatus}
+            onDelete={onDeleteTrackerEntry}
+          />
+          <MessageBlocks config={config} slipData={slipData} />
         </div>
-      </section>
-
-      {/* Save / Export / Reset Actions */}
-      <section className="rounded-3xl bg-white p-4 shadow-sm border border-[#E6DFD3] space-y-2.5">
-        <button
-          type="button"
-          onClick={handleSave}
-          className="inline-flex w-full min-h-[48px] items-center justify-center gap-2 rounded-2xl bg-[#15803D] px-4 py-3 text-base font-bold text-white shadow-sm transition hover:bg-[#166534]"
-        >
-          {savedNotice ? (
-            <>
-              <Check className="h-5 w-5" />
-              <span>Saved to localStorage!</span>
-            </>
-          ) : (
-            <>
-              <Save className="h-5 w-5" />
-              <span>Save Changes</span>
-            </>
-          )}
-        </button>
-
-        <div className="grid grid-cols-2 gap-2">
-          <button
-            type="button"
-            onClick={() => void handleExportConfig()}
-            className="inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-2xl bg-[#EFE9DF] px-3 text-sm font-bold text-[#1C1917] border border-[#DDD5C7] transition hover:bg-[#E5DEC9]"
-          >
-            {exportedNotice ? <Check className="h-4 w-4 text-[#15803D]" /> : <Copy className="h-4 w-4" />}
-            <span>{exportedNotice ? 'Copied!' : 'Export Config'}</span>
-          </button>
-
-          <button
-            type="button"
-            onClick={handleReset}
-            className="inline-flex min-h-[48px] items-center justify-center gap-1.5 rounded-2xl bg-[#EFE9DF] px-3 text-sm font-bold text-[#1C1917] border border-[#DDD5C7] transition hover:bg-[#E5DEC9]"
-          >
-            <RotateCcw className="h-4 w-4" />
-            <span>Reset to Default</span>
-          </button>
-        </div>
-
-        {exportPreview && (
-          <div className="pt-1">
-            <p className="text-xs font-semibold text-[#57534E] mb-1">
-              Exported JSON (paste into src/config/shopConfig.ts in GitHub):
-            </p>
-            <textarea
-              readOnly
-              rows={6}
-              value={exportPreview}
-              className="w-full rounded-xl border border-[#DDD5C7] bg-[#FAF7F2] p-2.5 font-mono text-xs text-[#1F2937]"
-            />
-          </div>
-        )}
-      </section>
+      )}
     </main>
   );
 }

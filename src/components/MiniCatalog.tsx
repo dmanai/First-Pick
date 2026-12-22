@@ -1,13 +1,12 @@
 import { CheckCircle2, MessageCircle, PackageX } from 'lucide-react';
-import { PLAN_LIMITS, ShopConfig, ShopItem } from '../types';
+import { PLAN_LIMITS, ShopConfig } from '../types';
 import { buildWhatsAppUrl, formatINR } from '../utils/whatsapp';
 
 interface MiniCatalogProps {
   config: ShopConfig;
-  onSelectForSlip?: (item: ShopItem) => void;
 }
 
-export function MiniCatalog({ config, onSelectForSlip }: MiniCatalogProps) {
+export function MiniCatalog({ config }: MiniCatalogProps) {
   const effectiveLimit = config.product_limit || PLAN_LIMITS[config.plan] || PLAN_LIMITS.Free;
   const visibleItems = config.items.slice(0, effectiveLimit);
   const inStockCount = visibleItems.filter((item) => item.in_stock).length;
@@ -110,16 +109,6 @@ export function MiniCatalog({ config, onSelectForSlip }: MiniCatalogProps) {
                       >
                         <PackageX className="h-4 w-4 shrink-0" />
                         <span>Out of Stock</span>
-                      </button>
-                    )}
-
-                    {onSelectForSlip && item.in_stock && (
-                      <button
-                        type="button"
-                        onClick={() => onSelectForSlip(item)}
-                        className="no-print inline-flex w-full min-h-[48px] items-center justify-center rounded-xl bg-[#EFE9DF] px-2 text-xs font-semibold text-[#1C1917] transition hover:bg-[#E5DEC9]"
-                      >
-                        Use in Order Slip
                       </button>
                     )}
                   </div>

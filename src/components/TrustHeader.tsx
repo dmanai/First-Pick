@@ -1,12 +1,13 @@
-import { MapPin, MessageCircle, ShieldCheck, Truck, Wallet } from 'lucide-react';
+import { Lock, MapPin, MessageCircle, ShieldCheck, Truck, Wallet } from 'lucide-react';
 import { ShopConfig } from '../types';
 import { buildWhatsAppUrl } from '../utils/whatsapp';
 
 interface TrustHeaderProps {
   config: ShopConfig;
+  onAdminClick?: () => void;
 }
 
-export function TrustHeader({ config }: TrustHeaderProps) {
+export function TrustHeader({ config, onAdminClick }: TrustHeaderProps) {
   const chatUrl = buildWhatsAppUrl(
     config.whatsapp_number,
     `Hello ${config.shop_name}! I saw your shop page and would like to enquire.`
@@ -24,12 +25,29 @@ export function TrustHeader({ config }: TrustHeaderProps) {
         </div>
 
         <div className="min-w-0 flex-1">
-          <div className="inline-flex items-center gap-1 rounded-full bg-[#ECFDF5] px-2.5 py-0.5 text-xs font-semibold text-[#15803D] border border-[#BBF7D0]">
-            <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
-            <span>Direct WhatsApp Shop</span>
+          <div className="flex items-start justify-between gap-2">
+            <div className="inline-flex items-center gap-1 rounded-full bg-[#ECFDF5] px-2.5 py-0.5 text-xs font-semibold text-[#15803D] border border-[#BBF7D0]">
+              <ShieldCheck className="h-3.5 w-3.5 shrink-0" />
+              <span>Direct WhatsApp Shop</span>
+            </div>
+
+            {onAdminClick && (
+              <a
+                href="/admin"
+                onClick={(e) => {
+                  e.preventDefault();
+                  onAdminClick();
+                }}
+                aria-label="Admin login"
+                className="no-print -mt-1.5 -mr-1.5 inline-flex min-h-[44px] shrink-0 items-center justify-center gap-1 rounded-xl px-2.5 text-xs font-semibold text-[#78716C] transition hover:bg-[#EFE9DF] hover:text-[#1C1917]"
+              >
+                <Lock className="h-3.5 w-3.5 shrink-0" />
+                <span>Admin</span>
+              </a>
+            )}
           </div>
 
-          <h1 className="mt-1.5 text-xl font-extrabold leading-tight text-[#1F2937] break-words">
+          <h1 className="mt-1 text-xl font-extrabold leading-tight text-[#1F2937] break-words">
             {config.shop_name}
           </h1>
 
